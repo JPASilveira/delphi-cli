@@ -1,0 +1,12 @@
+# Backup files created before edits
+*.bak
+*.backup
+.delphi-cli-*
+
+# Local compiled binaries (optional: publish via GitHub Releases)
+/delphi-cli
+/delphi-cli.exe
+
+# OS junk
+.DS_Store
+Thumbs.db
