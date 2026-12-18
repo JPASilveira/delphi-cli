@@ -1,14 +1,14 @@
 # delphi-cli
 
-Ferramenta CLI e biblioteca Go (Linux e Windows) + **Skill para agentes de IA** para inspecionar, buscar, ler e editar arquivos de projetos **Delphi 7** (`Windows-1252` + `CRLF`) operando em **UTF-8**, sem corromper acentos, `ç`, BOM UTF-8 ou quebras de linha.
+Ferramenta CLI e biblioteca Go (Linux, macOS e Windows) + **Skill para agentes de IA** para inspecionar, buscar, ler e editar arquivos de projetos **Delphi 7** (`Windows-1252` + `CRLF`) operando em **UTF-8**, sem corromper acentos, `ç`, BOM UTF-8 ou quebras de linha.
 
 ## Por que usar?
 
-Projetos Delphi 7 gravam units (`.pas`, `.dpr`, `.dpk`, `.inc`) em **Windows-1252 (CP1252)** com quebras de linha **CRLF (`\r\n`)**, enquanto agentes de IA e ferramentas modernas operam em **UTF-8**. Editar ou buscar diretamente com ferramentas UTF-8 corrompe acentos/cedilhas, gera diffs gigantes de quebra de linha e faz buscas por palavras acentuadas falharem silenciosamente.
+Projetos Delphi 7 gravam units e forms (`.pas`, `.dfm`, `.dpr`, `.dpk`, `.inc`) em **Windows-1252 (CP1252)** com quebras de linha **CRLF (`\r\n`)**, enquanto agentes de IA e ferramentas modernas operam em **UTF-8**. Ler, buscar ou editar diretamente com ferramentas UTF-8 corrompe acentos/cedilhas, gera diffs gigantes de quebra de linha e faz buscas por palavras acentuadas falharem silenciosamente.
 
 ### Garantias
 - **Padrão Delphi 7:** arquivos novos e arquivos só-ASCII são gravados em `windows-1252` com `CRLF` (`\r\n`).
-- **Preservação automática:** arquivos existentes mantêm encoding (`windows-1252` ou `utf-8`), BOM UTF-8, fim de linha (`CRLF`/`LF`, mantendo linhas intocadas em arquivos mistos) e permissões.
+- **Preservação automática:** arquivos existentes mantêm encoding (`windows-1252` ou `utf-8`), BOM UTF-8, fim de linha (`CRLF`/`LF`, preservando linhas intocadas em arquivos mistos) e permissões.
 - **Validação estrita CP1252:** caracteres sem representação em Windows-1252 (como `→` ou emojis) retornam erro explícito com caractere, codepoint Unicode, linha e coluna, sem modificar o arquivo.
 - **Escrita atômica:** arquivo temporário no mesmo diretório + `Sync` + `Rename`.
 - **Arquivos `.dfm`:** tratados como texto normal (sem reescrever escapes `#231#227` automaticamente).
@@ -16,62 +16,218 @@ Projetos Delphi 7 gravam units (`.pas`, `.dpr`, `.dpk`, `.inc`) em **Windows-125
 
 ---
 
-## Instalação
+## Guia de Instalação Passo a Passo
 
-### Via Go
+### Passo 1 — Instalar o Go (pré-requisito)
+
+É necessário ter o **Go 1.21 ou superior** instalado.
+
+#### Windows
+1. Baixe o instalador oficial `.msi` para Windows em **[https://go.dev/dl/](https://go.dev/dl/)** (ex.: `go1.xx.x.windows-amd64.msi`) **ou** instale via Winget no PowerShell:
+   ```powershell
+   winget install GoLang.Go
+   ```
+2. Execute o instalador mantendo as opções padrão (ele instala em `C:\Program Files\Go` e configura o `PATH` automaticamente).
+3. **Feche e abra um novo PowerShell/CMD** para carregar o novo `PATH`.
+4. Verifique se funcionou:
+   ```powershell
+   go version
+   ```
+
+#### Linux
+Baixe o pacote oficial em **[https://go.dev/dl/](https://go.dev/dl/)** (recomendado para garantir Go 1.21+) ou instale via gerenciador da distribuição:
+```bash
+# Exemplo Ubuntu/Debian (confira se a versão é >= 1.21)
+sudo apt update && sudo apt install -y golang-go
+go version
+```
+
+#### macOS
+```bash
+brew install go
+go version
+```
+
+---
+
+### Passo 2 — Instalar o `delphi-cli`
+
+#### Opção A — Instalação rápida via `go install` *(Recomendada — não precisa clonar o repositório)*
+
+Execute no PowerShell (Windows) ou terminal (Linux/macOS):
 ```bash
 go install github.com/jpasilveira/delphi-cli/cmd/delphi-cli@latest
 ```
 
-### Build local (Linux e Windows)
+O `go install` compila e salva o executável em:
+- **Windows:** `%USERPROFILE%\go\bin\delphi-cli.exe`
+- **Linux / macOS:** `~/go/bin/delphi-cli`
+
+Teste se o comando já está disponível no `PATH`:
 ```bash
-# Testes e análise estática
-go vet ./...
-go test -race -v ./...
-
-# Build Linux
-go build -o delphi-cli ./cmd/delphi-cli
-
-# Build Windows (x64)
-GOOS=windows GOARCH=amd64 go build -o delphi-cli.exe ./cmd/delphi-cli
+delphi-cli --help
 ```
 
-Garanta que o binário (`delphi-cli` ou `delphi-cli.exe`) esteja no `PATH`.
+##### Se aparecer `'delphi-cli' não é reconhecido` (ou `command not found`)
+A pasta `bin` do Go ainda não está no seu `PATH`. Adicione-a uma única vez:
+
+- **Windows (PowerShell):**
+  ```powershell
+  $goBin = Join-Path (go env GOPATH) "bin"
+  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  if ($userPath -notlike "*$goBin*") {
+    $newPath = (@($userPath -split ';' | Where-Object { $_ }) + $goBin) -join ';'
+    [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
+  }
+  ```
+  Depois **feche e abra um novo PowerShell** e rode `delphi-cli --help`.
+
+- **Linux / macOS:**
+  ```bash
+  echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc   # ou ~/.zshrc
+  source ~/.bashrc                                               # ou source ~/.zshrc
+  delphi-cli --help
+  ```
+
+#### Opção B — Clonando o repositório (build manual)
+
+Use esta opção se quiser compilar localmente ou contribuir com o projeto:
+```bash
+git clone https://github.com/jpasilveira/delphi-cli.git
+cd delphi-cli
+
+# Linux / macOS
+go build -o delphi-cli ./cmd/delphi-cli
+
+# Windows (PowerShell)
+go build -o delphi-cli.exe ./cmd/delphi-cli
+```
+Depois mova o binário gerado (`delphi-cli` ou `delphi-cli.exe`) para uma pasta incluída no seu `PATH`.
 
 ---
 
-## Importando a Skill nos Agentes de IA
+### Passo 3 — Instalar / Importar a Skill nos Agentes de IA
 
-A skill pronta para importação está em [`skills/delphi-cli/SKILL.md`](skills/delphi-cli/SKILL.md) (no formato padrão [Agent Skills](https://agentskills.io/specification)). Ela garante que o agente:
+A skill segue o padrão [Agent Skills](https://agentskills.io/specification) ([`skills/delphi-cli/SKILL.md`](skills/delphi-cli/SKILL.md)) e garante que o agente:
 1. **Use exclusivamente `delphi-cli`** ao ler, buscar ou editar arquivos Delphi (`.pas`, `.dfm`, `.dpr`, `.dpk`, `.inc`).
-2. **Crie obrigatoriamente um backup byte a byte (`.backup`)** antes de qualquer modificação (sem sobrescrever backups existentes).
+2. **Crie obrigatoriamente um backup byte a byte (`.backup`)** antes de qualquer modificação, sem sobrescrever backups anteriores.
 
-### Instalação global (usuário)
+> **Importante:** se você instalou o `delphi-cli` via `go install` (sem fazer `git clone`), use a **Opção 3A** abaixo para baixar a skill diretamente do GitHub.
+
+#### Opção 3A — Sem clonar o repositório *(download direto do GitHub — recomendada)*
+
+##### Windows (PowerShell) — Instalação global (vale para todos os projetos)
+
+**Antigravity / Codex / Gemini CLI / Copilot CLI (`~/.agents/skills/`):**
+```powershell
+$skillDir = "$HOME\.agents\skills\delphi-cli"
+New-Item -ItemType Directory -Force $skillDir | Out-Null
+Invoke-WebRequest `
+  -Uri "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" `
+  -OutFile "$skillDir\SKILL.md"
+```
+
+**Claude Code (`~/.claude/skills/`):**
+```powershell
+$skillDir = "$HOME\.claude\skills\delphi-cli"
+New-Item -ItemType Directory -Force $skillDir | Out-Null
+Invoke-WebRequest `
+  -Uri "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" `
+  -OutFile "$skillDir\SKILL.md"
+```
+
+##### Linux / macOS — Instalação global (vale para todos os projetos)
 
 **Antigravity / Codex / Gemini CLI / Copilot CLI (`~/.agents/skills/`):**
 ```bash
 mkdir -p ~/.agents/skills/delphi-cli
-cp skills/delphi-cli/SKILL.md ~/.agents/skills/delphi-cli/SKILL.md
+curl -fsSL "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" \
+  -o ~/.agents/skills/delphi-cli/SKILL.md
 ```
 
 **Claude Code (`~/.claude/skills/`):**
 ```bash
 mkdir -p ~/.claude/skills/delphi-cli
-cp skills/delphi-cli/SKILL.md ~/.claude/skills/delphi-cli/SKILL.md
+curl -fsSL "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" \
+  -o ~/.claude/skills/delphi-cli/SKILL.md
 ```
 
-**Windows (PowerShell):**
+##### Instalação apenas em um projeto Delphi específico
+Execute dentro da pasta raiz do seu projeto Delphi:
+
+- **Windows (PowerShell):**
+  ```powershell
+  New-Item -ItemType Directory -Force ".agents\skills\delphi-cli" | Out-Null
+  Invoke-WebRequest `
+    -Uri "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" `
+    -OutFile ".agents\skills\delphi-cli\SKILL.md"
+  ```
+  *(Para Claude Code por projeto, use `.claude\skills\delphi-cli\SKILL.md`.)*
+
+- **Linux / macOS:**
+  ```bash
+  mkdir -p .agents/skills/delphi-cli
+  curl -fsSL "https://raw.githubusercontent.com/jpasilveira/delphi-cli/main/skills/delphi-cli/SKILL.md" \
+    -o .agents/skills/delphi-cli/SKILL.md
+  ```
+
+#### Opção 3B — Se você clonou o repositório localmente
+
+Execute **dentro da pasta `delphi-cli`** clonada:
+
+- **Windows (PowerShell):**
+  ```powershell
+  # Antigravity / Codex / Gemini CLI / Copilot CLI
+  New-Item -ItemType Directory -Force "$HOME\.agents\skills\delphi-cli" | Out-Null
+  Copy-Item "skills\delphi-cli\SKILL.md" "$HOME\.agents\skills\delphi-cli\SKILL.md"
+
+  # Claude Code
+  New-Item -ItemType Directory -Force "$HOME\.claude\skills\delphi-cli" | Out-Null
+  Copy-Item "skills\delphi-cli\SKILL.md" "$HOME\.claude\skills\delphi-cli\SKILL.md"
+  ```
+
+- **Linux / macOS:**
+  ```bash
+  # Antigravity / Codex / Gemini CLI / Copilot CLI
+  mkdir -p ~/.agents/skills/delphi-cli
+  cp skills/delphi-cli/SKILL.md ~/.agents/skills/delphi-cli/SKILL.md
+
+  # Claude Code
+  mkdir -p ~/.claude/skills/delphi-cli
+  cp skills/delphi-cli/SKILL.md ~/.claude/skills/delphi-cli/SKILL.md
+  ```
+
+#### Confirmar a instalação da skill
+Verifique se o arquivo `SKILL.md` foi criado e **reinicie a sessão do agente** para que a skill seja carregada:
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\.agents\skills\delphi-cli" | Out-Null
-Copy-Item "skills\delphi-cli\SKILL.md" "$HOME\.agents\skills\delphi-cli\SKILL.md"
-
-# Para Claude Code no Windows:
-New-Item -ItemType Directory -Force "$HOME\.claude\skills\delphi-cli" | Out-Null
-Copy-Item "skills\delphi-cli\SKILL.md" "$HOME\.claude\skills\delphi-cli\SKILL.md"
+# Windows (PowerShell)
+Get-Item "$HOME\.agents\skills\delphi-cli\SKILL.md"
+```
+```bash
+# Linux / macOS
+ls -lh ~/.agents/skills/delphi-cli/SKILL.md
 ```
 
-### Instalação por repositório
-Copie `skills/delphi-cli/SKILL.md` para `.agents/skills/delphi-cli/SKILL.md` (ou `.claude/skills/delphi-cli/SKILL.md`) dentro do seu projeto Delphi.
+---
+
+## Onde os Backups da Skill são Salvos?
+
+Antes de modificar qualquer arquivo Delphi existente, a skill instrui o agente a criar uma cópia byte a byte no **mesmo diretório do arquivo editado**:
+- **1º backup:** `<arquivo>.backup` (ex.: `src/UExemplo.pas.backup`)
+- **Se já existir um `.backup`:** `<arquivo>.YYYYMMDD-HHMMSS.backup` (ex.: `src/UExemplo.pas.20261218-153000.backup`), garantindo que o backup original nunca seja sobrescrito.
+
+**Dica:** adicione `*.backup` ao `.gitignore` do seu projeto Delphi para evitar enviar backups acidentalmente para o Git.
+
+---
+
+## Solução de Problemas Comuns
+
+| Erro / Sintoma | Causa | Como resolver |
+|---|---|---|
+| `'go' não é reconhecido como um comando interno ou externo` | Go não instalado ou terminal aberto antes da instalação | Instale o Go em [go.dev/dl](https://go.dev/dl/) e **abra um novo terminal**. |
+| `'delphi-cli' não é reconhecido...` / `command not found` | A pasta `bin` do Go (`%USERPROFILE%\go\bin` ou `~/go/bin`) não está no `PATH` | Execute o comando de configuração do `PATH` no **Passo 2** e reabra o terminal. |
+| `Copy-Item : Cannot find path 'skills\delphi-cli\SKILL.md'` | Você instalou via `go install` sem clonar o repositório e tentou copiar um arquivo local | Use a **Opção 3A** (`Invoke-WebRequest` no PowerShell ou `curl` no Linux/macOS) para baixar a skill direto do GitHub. |
+| `cannot encode character '...' (U+XXXX) in windows-1252` | O texto contém um caractere que não existe em Windows-1252 (ex.: emoji ou `→`) | Comportamento proposital para evitar corrupção no Delphi 7. Remova/substitua o caractere na linha/coluna indicada. |
 
 ---
 
@@ -103,17 +259,33 @@ Por padrão exige exatamente **1 ocorrência** (retornando as linhas duplicadas 
 delphi-cli replace src/UExemplo.pas \
   --old "Gerando Produção Automática..." \
   --new "Gerando Produção Automática (v2)..."
-
-# Substituição multilinha ou em lote atômico via stdin JSON (ideal no Windows/PowerShell)
-cat <<'EOF' | delphi-cli replace src/UExemplo.pas --stdin-json
-{
-  "edits": [
-    {"old": "ShowMessage('Ação antiga');", "new": "ShowMessage('Ação nova');"},
-    {"old": "Produção Automática", "new": "Produção Programada", "all": true}
-  ]
-}
-EOF
 ```
+
+**Substituição multilinha ou em lote atômico via `--stdin-json`:**
+
+- **Linux / macOS (Bash):**
+  ```bash
+  cat <<'EOF' | delphi-cli replace src/UExemplo.pas --stdin-json
+  {
+    "edits": [
+      {"old": "ShowMessage('Ação antiga');", "new": "ShowMessage('Ação nova');"},
+      {"old": "Produção Automática", "new": "Produção Programada", "all": true}
+    ]
+  }
+  EOF
+  ```
+
+- **Windows (PowerShell):**
+  ```powershell
+  @'
+  {
+    "edits": [
+      {"old": "ShowMessage('Ação antiga');", "new": "ShowMessage('Ação nova');"},
+      {"old": "Produção Automática", "new": "Produção Programada", "all": true}
+    ]
+  }
+  '@ | delphi-cli replace src\UExemplo.pas --stdin-json
+  ```
 
 ### `edit-lines` — Substituir, inserir ou remover faixas de linhas
 Modos: `replace` (padrão), `insert-before`, `insert-after`, `delete`. Aceita `--content` ou `stdin` (`--stdin`) e `--dry-run`.
@@ -143,3 +315,16 @@ delphi-cli write docs/notas.txt --encoding utf-8-bom --eol lf --content "Ação"
 ```
 
 Aliases aceitos em `--encoding`: `windows-1252`, `cp1252`, `win-1252`, `ansi`, `utf-8`, `utf8`, `utf-8-bom`, `utf8-bom`.
+
+---
+
+## Desenvolvimento e Testes
+
+```bash
+# Análise estática e testes com detector de race
+go vet ./...
+go test -race -v ./...
+
+# Cross-compile para Windows a partir do Linux/macOS
+GOOS=windows GOARCH=amd64 go build -o delphi-cli.exe ./cmd/delphi-cli
+```
